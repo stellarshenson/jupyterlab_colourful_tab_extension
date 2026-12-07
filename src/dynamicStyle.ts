@@ -164,6 +164,18 @@ function dividerRules(id: string, grey: string, prefix: string): string {
 }
 
 /**
+ * The rule for the 1px line under one colour's inactive tabs.
+ *
+ * The theme draws that line as the ::after bottom border of every inactive
+ * tab. It separates the tab's inactive shade from the strip below, which the
+ * current panel's toolbar paints in the active shade, so the grey is computed
+ * against both. :not(:focus-visible) keeps the theme's keyboard-focus colour.
+ */
+function underlineRule(id: string, grey: string, prefix: string): string {
+  return `${prefix}.lm-TabBar-tab.jp-colourful-tab-${id}:not(.lm-mod-current):not(:focus-visible)::after { border-bottom-color: ${grey} !important; }`;
+}
+
+/**
  * The CSS for the injected style element: variable redefinitions for both
  * themes and, when enabled, the same-colour divider rules.
  *
@@ -190,15 +202,23 @@ export function buildDynamicCss(
   ];
   if (dynamicDivider) {
     for (const id of COLOUR_IDS) {
+      const light = palette.light[id];
+      const dark = palette.dark[id];
       blocks.push(
+        dividerRules(id, dividerGrey([light.inactive], 'darker', target), ''),
         dividerRules(
           id,
-          dividerGrey([palette.light[id].inactive], 'darker', target),
+          dividerGrey([dark.inactive], 'brighter', target),
+          `${darkSelector} `
+        ),
+        underlineRule(
+          id,
+          dividerGrey([light.inactive, light.active], 'darker', target),
           ''
         ),
-        dividerRules(
+        underlineRule(
           id,
-          dividerGrey([palette.dark[id].inactive], 'brighter', target),
+          dividerGrey([dark.inactive, dark.active], 'brighter', target),
           `${darkSelector} `
         )
       );

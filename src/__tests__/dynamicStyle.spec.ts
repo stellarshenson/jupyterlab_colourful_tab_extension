@@ -44,6 +44,19 @@ function dividerGreyFor(css: string, id: string, dark: boolean): string {
   return (match as RegExpMatchArray)[1];
 }
 
+/** The grey of the line under a colour's inactive tabs, per theme. */
+function underlineGreyFor(css: string, id: string, dark: boolean): string {
+  const prefix = dark ? DARK_SELECTOR.replace(/[[\]']/g, '\\$&') + ' ' : '';
+  const match = css.match(
+    new RegExp(
+      `^${prefix}\\.lm-TabBar-tab\\.jp-colourful-tab-${id}:not\\(\\.lm-mod-current\\):not\\(:focus-visible\\)::after \\{ border-bottom-color: (#[0-9a-fA-F]{6})`,
+      'm'
+    )
+  );
+  expect(match).not.toBeNull();
+  return (match as RegExpMatchArray)[1];
+}
+
 describe('buildDynamicCss', () => {
   const css = buildDynamicCss(DEFAULT_PALETTE, true);
 
@@ -103,14 +116,28 @@ describe('buildDynamicCss', () => {
       const tabs = selector.match(/\.lm-TabBar-tab/g) ?? [];
       const guards = selector.match(/:not\(\.lm-mod-current\)/g) ?? [];
       expect(guards.length).toEqual(tabs.length);
-      expect(tabs.length).toEqual(2);
+      // a vertical seam joins two tabs; the line under a tab belongs to one
+      expect(tabs.length).toEqual(rule.includes('border-bottom') ? 1 : 2);
     }
+  });
+
+  it('greys the line under inactive tabs, keeping the keyboard-focus colour', () => {
+    const underlines = css
+      .split('\n')
+      .filter(line => line.includes('border-bottom-color'));
+    // one rule per colour per theme
+    expect(underlines).toHaveLength(COLOUR_IDS.length * 2);
+    for (const rule of underlines) {
+      expect(rule).toContain(':not(:focus-visible)::after');
+    }
+    expect(underlineGreyFor(css, 'mint', true)).toEqual('#767676');
   });
 
   it('omits divider rules when dynamicDivider is off, keeping the variables', () => {
     const plain = buildDynamicCss(DEFAULT_PALETTE, false);
     expect(plain).not.toContain('border-right-color');
     expect(plain).not.toContain('border-left-color');
+    expect(plain).not.toContain('border-bottom-color');
     expect(plain.match(/--jp-colourful-tab-/g)).toHaveLength(24);
   });
 
@@ -158,6 +185,28 @@ describe('divider contrast magnitudes', () => {
           expect(contrastRatio(grey, entry.inactive)).toBeGreaterThanOrEqual(
             target
           );
+        }
+      }
+    }
+  });
+
+  it('meets each target for the line under a tab against both shades, toward the theme', () => {
+    // the line sits between the inactive tab and the strip below, which the
+    // current panel's toolbar paints in the active shade
+    for (const magnitude of magnitudes) {
+      const css = buildDynamicCss(DEFAULT_PALETTE, true, magnitude);
+      const target = CONTRAST_TARGETS[magnitude];
+      for (const id of COLOUR_IDS) {
+        for (const dark of [false, true]) {
+          const grey = underlineGreyFor(css, id, dark);
+          const entry = DEFAULT_PALETTE[dark ? 'dark' : 'light'][id];
+          for (const shade of [entry.inactive, entry.active]) {
+            expect(contrastRatio(grey, shade)).toBeGreaterThanOrEqual(target);
+            const toward = dark
+              ? relativeLuminance(grey) > relativeLuminance(shade)
+              : relativeLuminance(grey) < relativeLuminance(shade);
+            expect(toward).toBe(true);
+          }
         }
       }
     }

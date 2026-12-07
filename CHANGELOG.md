@@ -2,6 +2,16 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.1.38] - 2026-12-07
+
+### Added
+
+- Draw a computed contrast grey as the line under every inactive coloured tab, measured against the tab's inactive and active shades
+
+### Changed
+
+- Rename the dynamic divider setting to "Contrast lines on inactive coloured tabs" and describe the line under inactive tabs in both contrast settings and the README
+
 ## [1.1.37] - 2026-11-13
 
 ### Changed

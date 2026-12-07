@@ -565,3 +565,11 @@ The same-colour divider between adjacent inactive tabs and the settings that dri
   - log: 2026-10-17T12:58:22Z @kj added; reason: the six hex pairs and the rendered rose values are the criterion
   - log: 2026-10-17T13:02:05Z @kj closed: verified on the source build
   - log: 2026-10-17T13:02:53Z @kj edited evidence "jest divider-settings.spec.ts 'muted light palette (v1.1.21)' 3/3 pass (inactive L* 79.9-80.1 C* 17.8-18.1; active L* 72.4-72.6 C* 27.8-28.0, lemon/mint 38.1-38.3); Galata 'contrast and palette settings apply live' asserts rose rgb(232,187,198) inactive, rgb(227,159,177) current; Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)" -> "jest divider-settings.spec.ts 'muted light palette (v1.1.21)' 3/3 pass (inactive L* 79.9-80.1 C* 17.8-18.1; active L* 72.4-72.6 C* 27.8-28.0, lemon/mint 38.1-38.3); Galata 'contrast and palette settings apply live' asserts rose rgb(232,187,198) inactive, rgb(227,159,177) current; jest 111/111, Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)"
+- [x] `ACC-DIVIDE-54-UNDERLINE` **Grey line under inactive tabs** - MEDIUM; the 1px line under every inactive coloured tab (the theme `::after` bottom border) takes a computed grey that meets the `dividerContrast` target against both the inactive and the active shade of that colour; darker in the light theme, brighter in the dark theme; off when `dynamicDivider` is off
+  - evidence: Galata 46/46 passed, 0 failed; 'grey line under an inactive coloured tab' passed in light and dark themes; Jest 136/136 passed; installed build 1.1.37
+  - test: inactive green tab next to a current green tab; assert the `::after` bottom border colour is grey, >= 2:1 against both green shades, and equals the theme border colour once `dynamicDivider` is false
+  - test-tags: UNIT, E2E
+  - mechanism: 2026-12-07T17:27:53Z @kj buildDynamicCss emits one `::after` `border-bottom-color` rule per colour for `:not(.lm-mod-current)` tabs, grey from `dividerGrey([inactive, active])`
+  - log: 2026-12-07T17:27:53Z @kj added
+  - log: 2026-12-07T17:30:05Z @kj implemented in buildDynamicCss; jest 136/136, new test fails with the grey computed against the inactive shade only; Galata waits for make install
+  - log: 2026-12-07T18:14:04Z @kj closed: verified by the full Galata suite and Jest

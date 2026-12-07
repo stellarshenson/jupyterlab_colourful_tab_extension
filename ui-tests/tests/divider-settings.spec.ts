@@ -243,6 +243,38 @@ for (const theme of ['light', 'dark'] as const) {
         .toEqual(plainFirstCurrent);
     });
 
+    // Criterion "Grey line under inactive tabs" (ACC-DIVIDE-54-UNDERLINE)
+    test('grey line under an inactive coloured tab', async ({
+      page,
+      tmpPath
+    }) => {
+      const { first, second, other } = await rosePair(page, tmpPath);
+      // second current: first is an inactive rose tab above the rose strip
+      await activate(page, second);
+      const under = (id: string): Promise<string> =>
+        page.evaluate(i => {
+          const tab = document.querySelector(
+            `#jp-main-dock-panel .lm-TabBar-tab[data-id="${CSS.escape(i)}"]`
+          );
+          return tab
+            ? getComputedStyle(tab, '::after').borderBottomColor
+            : 'missing';
+        }, id);
+
+      const line = await under(first);
+      expect(isGrey(line)).toBe(true);
+      for (const shade of [ROSE[theme].inactive, ROSE[theme].active]) {
+        expect(contrast(line, hexToRgb(shade))).toBeGreaterThanOrEqual(2);
+        expect(towardTheme(line, hexToRgb(shade))).toBe(true);
+      }
+
+      // Off, live: the theme's own line, as under the uncoloured tab
+      await setSetting(page, 'dynamicDivider', false);
+      const themeLine = await under(other);
+      await expect.poll(() => under(first)).toEqual(themeLine);
+      expect(themeLine).not.toEqual(line);
+    });
+
     // Criteria "Divider contrast ladder", "Palette editor applies live" and
     // "Muted light palette" (ACC-DIVIDE-49, ACC-DIVIDE-50, ACC-DIVIDE-53)
     test('contrast and palette settings apply live', async ({
