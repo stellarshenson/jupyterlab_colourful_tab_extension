@@ -1,6 +1,6 @@
 {
     "name": "@stellarshenson/jupyterlab-colourful-tab-extension",
-    "version": "1.1.38",
+    "version": "1.1.39",
     "description": "Jupyterlab extension that makes the tabs coloured (using pastel colours) to help you find tab when many of them are opened. Colour persists between refreshes",
     "keywords": [
         "jupyter",
@@ -62,6 +62,7 @@
         "@jupyterlab/services": "^7.6.0",
         "@jupyterlab/settingregistry": "^4.6.0",
         "@jupyterlab/terminal": "^4.6.0",
+        "@jupyterlab/translation": "^4.6.0",
         "@jupyterlab/ui-components": "^4.6.0",
         "@lumino/coreutils": "^2.2.0",
         "@lumino/disposable": "^2.1.0",
