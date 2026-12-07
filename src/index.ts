@@ -4,17 +4,12 @@ import {
 } from '@jupyterlab/application';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { ITerminalTracker } from '@jupyterlab/terminal';
+import { ITranslator, nullTranslator } from '@jupyterlab/translation';
 import { LabIcon } from '@jupyterlab/ui-components';
 import { DisposableDelegate, IDisposable } from '@lumino/disposable';
 import { ISignal, Signal } from '@lumino/signaling';
 import { Widget } from '@lumino/widgets';
 import { COLOURS, setWidgetTabColour } from './colours';
-import {
-  applyDynamicStyle,
-  asDividerContrast,
-  buildDynamicCss,
-  mergePalette
-} from './dynamicStyle';
 import {
   fetchTerminalFingerprints,
   TerminalFingerprints
@@ -499,12 +494,16 @@ const plugin: JupyterFrontEndPlugin<IColourfulTabs> = {
     'JupyterLab extension that makes tabs coloured using pastel colours to help identify them when many are open',
   autoStart: true,
   provides: IColourfulTabs,
-  optional: [ITerminalTracker, ISettingRegistry],
+  optional: [ITerminalTracker, ISettingRegistry, ITranslator],
   activate: (
     app: JupyterFrontEnd,
     tracker: ITerminalTracker | null,
-    settingRegistry: ISettingRegistry | null
+    settingRegistry: ISettingRegistry | null,
+    translator: ITranslator | null
   ) => {
+    const trans = (translator ?? nullTranslator).load(
+      'jupyterlab_colourful_tab_extension'
+    );
     console.log(
       'JupyterLab extension @stellarshenson/jupyterlab-colourful-tab-extension is activated!'
     );
@@ -555,25 +554,33 @@ const plugin: JupyterFrontEndPlugin<IColourfulTabs> = {
     // instead - the user loses their customisations but keeps the default
     // palette and the default-on divider, rather than the whole feature.
     if (settingRegistry) {
-      settingRegistry
-        .load(plugin.id)
-        .then(settings => {
-          const apply = (): void => {
-            applyDynamicStyle(
-              buildDynamicCss(
-                mergePalette(settings.composite.palette),
-                settings.composite.dynamicDivider !== false,
-                asDividerContrast(settings.composite.dividerContrast)
-              )
-            );
-          };
-          apply();
-          settings.changed.connect(apply);
-        })
-        .catch(err => {
-          console.warn('Colourful Tab: failed to load settings', err);
-          applyDynamicStyle(buildDynamicCss(mergePalette(undefined), true));
-        });
+      void import('./dynamicStyle').then(
+        ({
+          applyDynamicStyle,
+          asDividerContrast,
+          buildDynamicCss,
+          mergePalette
+        }) =>
+          settingRegistry
+            .load(plugin.id)
+            .then(settings => {
+              const apply = (): void => {
+                applyDynamicStyle(
+                  buildDynamicCss(
+                    mergePalette(settings.composite.palette),
+                    settings.composite.dynamicDivider !== false,
+                    asDividerContrast(settings.composite.dividerContrast)
+                  )
+                );
+              };
+              apply();
+              settings.changed.connect(apply);
+            })
+            .catch(err => {
+              console.warn('Colourful Tab: failed to load settings', err);
+              applyDynamicStyle(buildDynamicCss(mergePalette(undefined), true));
+            })
+      );
     }
 
     const { commands } = app;
@@ -624,6 +631,7 @@ const plugin: JupyterFrontEndPlugin<IColourfulTabs> = {
         label: colour.name,
         icon: icon,
         caption: `Set tab colour to ${colour.name}`,
+        describedBy: { args: { type: 'object', properties: {} } },
         execute: () => {
           // Verify we have a valid tab element
           if (
@@ -712,8 +720,9 @@ const plugin: JupyterFrontEndPlugin<IColourfulTabs> = {
 
     // Register clear command
     commands.addCommand('colourful-tab:clear', {
-      label: 'Clear',
-      caption: 'Remove tab colour',
+      label: trans.__('Clear'),
+      caption: trans.__('Remove tab colour'),
+      describedBy: { args: { type: 'object', properties: {} } },
       execute: () => {
         // Verify we have a valid tab element
         if (

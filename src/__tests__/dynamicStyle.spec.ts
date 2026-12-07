@@ -341,10 +341,12 @@ describe('default palette copies', () => {
     expect(composite.dividerContrast).toEqual('low');
   });
 
-  it('schema dividerContrast enum and default match CONTRAST_TARGETS', () => {
-    expect(schema.properties.dividerContrast.enum).toEqual(
-      Object.keys(CONTRAST_TARGETS)
-    );
+  it('schema dividerContrast values and default match CONTRAST_TARGETS', () => {
+    expect(
+      schema.properties.dividerContrast.oneOf.map(
+        (option: { const: string }) => option.const
+      )
+    ).toEqual(Object.keys(CONTRAST_TARGETS));
     expect(schema.properties.dividerContrast.default).toEqual('low');
     // the guard's junk fallback must be the same value as the schema default,
     // so malformed settings degrade to the product default, not a third value

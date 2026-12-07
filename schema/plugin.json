@@ -37,7 +37,11 @@
       "title": "Divider contrast",
       "description": "Strength of the grey under inactive coloured tabs and between adjacent inactive same-coloured tabs, measured against the tab's inactive shade, and for the line under the tab also against its active shade: low targets 2:1 (a subtle hairline), medium 3:1 (the WCAG non-text minimum), high 4:1 (strongest separation).",
       "type": "string",
-      "enum": ["low", "medium", "high"],
+      "oneOf": [
+        { "const": "low", "title": "Low (2:1)" },
+        { "const": "medium", "title": "Medium (3:1)" },
+        { "const": "high", "title": "High (4:1)" }
+      ],
       "default": "low"
     },
     "palette": {

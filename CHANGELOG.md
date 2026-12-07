@@ -2,6 +2,15 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.1.39] - 2026-12-07
+
+### Changed
+
+- Show the divider contrast setting as labelled choices: Low (2:1), Medium (3:1), High (4:1); saved values are unchanged
+- Make the Clear command label and caption translatable
+- Load the dynamic style module only when the settings load
+- Declare that the tab colour commands take no arguments
+
 ## [1.1.38] - 2026-12-07
 
 ### Added

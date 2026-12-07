@@ -41,7 +41,7 @@ export async function fetchTerminalFingerprints(
       return null;
     }
     data = await response.json();
-  } catch (e) {
+  } catch {
     // Unreachable, refused, or a body that is not JSON - one answer covers all
     // three, because none of them establishes an incarnation
     return null;
