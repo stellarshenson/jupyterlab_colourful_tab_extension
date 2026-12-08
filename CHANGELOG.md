@@ -2,6 +2,19 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.1.40] - 2026-12-08
+
+### Changed
+
+- One computed grey per colour and theme feeds both the vertical seam and the horizontal line, measured against the inactive and active shades and the theme tab bar background
+- The settings text and the README describe the active tab that opens into the panel
+
+### Fixed
+
+- The seam between two same-colour tabs is painted when the pair contains the active tab
+- The active tab has no bottom line and stays delimited by its two grey edge seams
+- The horizontal line runs under the uncoloured tab and the add button in the current tab's grey
+
 ## [1.1.39] - 2026-12-07
 
 ### Changed
