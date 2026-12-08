@@ -30,31 +30,61 @@ function variableBlock(css: string, selector: string): string {
   return (match as RegExpMatchArray)[1];
 }
 
-/** The divider grey for a colour from its border-right rule, per theme. */
-function dividerGreyFor(css: string, id: string, dark: boolean): string {
-  const tab = `\\.lm-TabBar-tab\\.jp-colourful-tab-${id}:not\\(\\.lm-mod-current\\)`;
-  const prefix = dark ? DARK_SELECTOR.replace(/[[\]']/g, '\\$&') + ' ' : '';
-  const match = css.match(
-    new RegExp(
-      `^${prefix}${tab}:has\\(\\+ ${tab}\\) \\{ border-right-color: (#[0-9a-fA-F]{6})`,
-      'm'
-    )
-  );
+/** The selector prefix for the theme, empty in the light theme. */
+function themePrefix(dark: boolean): string {
+  return dark ? `${DARK_SELECTOR} ` : '';
+}
+
+/** The first rule line whose selector starts with `selector`. */
+function ruleWith(css: string, selector: string): string {
+  const line = css
+    .split('\n')
+    .find(candidate => candidate.startsWith(selector));
+  expect(line).toBeDefined();
+  return line as string;
+}
+
+/** The first `#rrggbb` in a rule. */
+function hexIn(rule: string): string {
+  const match = rule.match(/#[0-9a-fA-F]{6}/);
   expect(match).not.toBeNull();
-  return (match as RegExpMatchArray)[1];
+  return (match as RegExpMatchArray)[0];
+}
+
+/** The grey on the right border of a same-colour seam, per theme. */
+function dividerGreyFor(css: string, id: string, dark: boolean): string {
+  const tab = `.lm-TabBar-tab.jp-colourful-tab-${id}`;
+  return hexIn(ruleWith(css, `${themePrefix(dark)}${tab}:has(+ ${tab}) {`));
+}
+
+/** The grey on the left border of a same-colour seam, per theme. */
+function leftSeamGreyFor(css: string, id: string, dark: boolean): string {
+  const tab = `.lm-TabBar-tab.jp-colourful-tab-${id}`;
+  return hexIn(ruleWith(css, `${themePrefix(dark)}${tab} + ${tab} {`));
 }
 
 /** The grey of the line under a colour's inactive tabs, per theme. */
 function underlineGreyFor(css: string, id: string, dark: boolean): string {
-  const prefix = dark ? DARK_SELECTOR.replace(/[[\]']/g, '\\$&') + ' ' : '';
-  const match = css.match(
-    new RegExp(
-      `^${prefix}\\.lm-TabBar-tab\\.jp-colourful-tab-${id}:not\\(\\.lm-mod-current\\):not\\(:focus-visible\\)::after \\{ border-bottom-color: (#[0-9a-fA-F]{6})`,
-      'm'
+  return hexIn(
+    ruleWith(
+      css,
+      `${themePrefix(dark)}.lm-TabBar-tab.jp-colourful-tab-${id}:not(.lm-mod-current):not(:focus-visible)::after {`
     )
   );
-  expect(match).not.toBeNull();
-  return (match as RegExpMatchArray)[1];
+}
+
+/** The grey the bar's uncoloured tabs and add button take, per theme. */
+function uncolouredLineGreyFor(css: string, id: string, dark: boolean): string {
+  const prefix = themePrefix(dark);
+  const bar = `.lm-DockPanel-tabBar:has(.lm-TabBar-tab.jp-colourful-tab-${id}.lm-mod-current)`;
+  const rule = ruleWith(
+    css,
+    `${prefix}${bar} .lm-TabBar-tab:not([class*="jp-colourful-tab-"]):not(:focus-visible)::after, `
+  );
+  expect(rule).toContain(
+    `${prefix}${bar} .lm-TabBar-addButton::after { border-bottom-color:`
+  );
+  return hexIn(rule);
 }
 
 describe('buildDynamicCss', () => {
@@ -81,12 +111,12 @@ describe('buildDynamicCss', () => {
     }
   });
 
-  it('emits both seam rules per colour in both themes, inactive tabs only', () => {
-    // between two inactive tabs the previous tab's border-right renders the
-    // seam, but both sides get the grey so the outcome does not hinge on
-    // paint order; the active tab is excluded on both sides (DEF-7) - its
-    // distinct -active shade already sets it apart
-    const tab = '.lm-TabBar-tab.jp-colourful-tab-rose:not(.lm-mod-current)';
+  it('emits both seam rules per colour in both themes', () => {
+    // between two tabs the previous tab's border-right renders the seam, but
+    // both sides get the grey so the outcome does not hinge on paint order.
+    // The current tab is not excluded: a same-colour pair keeps one seam
+    // whatever tab is selected (ACC-DIVIDE-55)
+    const tab = '.lm-TabBar-tab.jp-colourful-tab-rose';
     const grey = dividerGreyFor(css, 'rose', false);
     const darkGrey = dividerGreyFor(css, 'rose', true);
     expect(css).toContain(
@@ -103,34 +133,82 @@ describe('buildDynamicCss', () => {
     );
   });
 
-  it('never recolours a seam that touches the active tab (DEF-7)', () => {
-    // every divider selector must guard BOTH neighbours - a border rule whose
-    // selector lacks the :not(.lm-mod-current) guard on either side would put
-    // the grey against the active tab
-    const borderRules = css
+  it('does not exclude the current tab from a same-colour seam', () => {
+    // a pair containing the current tab takes the same grey, so the seam
+    // does not stop at the current tab (ACC-DIVIDE-55)
+    const seams = css
       .split('\n')
-      .filter(line => line.includes('border-'));
-    expect(borderRules.length).toBeGreaterThan(0);
-    for (const rule of borderRules) {
-      const selector = rule.slice(0, rule.indexOf('{'));
-      const tabs = selector.match(/\.lm-TabBar-tab/g) ?? [];
-      const guards = selector.match(/:not\(\.lm-mod-current\)/g) ?? [];
-      expect(guards.length).toEqual(tabs.length);
-      // a vertical seam joins two tabs; the line under a tab belongs to one
-      expect(tabs.length).toEqual(rule.includes('border-bottom') ? 1 : 2);
-    }
+      .filter(
+        line =>
+          line.includes('border-right-color') ||
+          line.includes('border-left-color')
+      );
+    // two sides per seam, per colour, per theme
+    expect(seams).toHaveLength(COLOUR_IDS.length * 4);
+    expect(seams.some(line => line.includes('lm-mod-current'))).toBe(false);
   });
 
   it('greys the line under inactive tabs, keeping the keyboard-focus colour', () => {
     const underlines = css
       .split('\n')
-      .filter(line => line.includes('border-bottom-color'));
+      .filter(line =>
+        line.includes(':not(.lm-mod-current):not(:focus-visible)::after')
+      );
     // one rule per colour per theme
     expect(underlines).toHaveLength(COLOUR_IDS.length * 2);
     for (const rule of underlines) {
       expect(rule).toContain(':not(:focus-visible)::after');
     }
-    expect(underlineGreyFor(css, 'mint', true)).toEqual('#767676');
+    expect(underlineGreyFor(css, 'mint', true)).toEqual('#787878');
+  });
+
+  it('uses one grey per colour and theme for the seam and every line', () => {
+    // the contract that makes the vertical seam and the horizontal line read
+    // as one boundary: one dividerGrey value, computed against both shades of
+    // the colour and the tab bar background, feeds the seam and both line
+    // rules (ACC-DIVIDE-55, ACC-DIVIDE-56)
+    for (const magnitude of Object.keys(
+      CONTRAST_TARGETS
+    ) as DividerContrast[]) {
+      const variant = buildDynamicCss(DEFAULT_PALETTE, true, magnitude);
+      for (const id of COLOUR_IDS) {
+        for (const dark of [false, true]) {
+          const seam = dividerGreyFor(variant, id, dark);
+          expect(leftSeamGreyFor(variant, id, dark)).toEqual(seam);
+          expect(underlineGreyFor(variant, id, dark)).toEqual(seam);
+          expect(uncolouredLineGreyFor(variant, id, dark)).toEqual(seam);
+        }
+      }
+    }
+  });
+
+  it('draws no line under the current tab, so it opens into the panel', () => {
+    // the theme gives the current tab no ::after line and the injected rules
+    // must not add one: the line under the neighbouring tabs ends at the
+    // current tab's two vertical edge seams (ACC-DIVIDE-56)
+    expect(css).not.toContain('lm-mod-current::after');
+    expect(css).not.toContain("content: ''");
+  });
+
+  it('extends the current colour grey under uncoloured tabs and the add button', () => {
+    // an uncoloured tab's theme line equals its own background, so the bar's
+    // current colour grey replaces it; :has() scopes the grey to the bar that
+    // holds that current colour, and a keyboard-focused tab keeps the theme
+    // focus line (ACC-DIVIDE-56)
+    for (const dark of [false, true]) {
+      const prefix = themePrefix(dark);
+      const bar = `.lm-DockPanel-tabBar:has(.lm-TabBar-tab.jp-colourful-tab-rose.lm-mod-current)`;
+      const rule = ruleWith(
+        css,
+        `${prefix}${bar} .lm-TabBar-tab:not([class*="jp-colourful-tab-"]):not(:focus-visible)::after, `
+      );
+      expect(rule).toContain(
+        `${prefix}${bar} .lm-TabBar-addButton::after { border-bottom-color:`
+      );
+      expect(uncolouredLineGreyFor(css, 'rose', dark)).toEqual(
+        dividerGreyFor(css, 'rose', dark)
+      );
+    }
   });
 
   it('omits divider rules when dynamicDivider is off, keeping the variables', () => {
@@ -138,6 +216,9 @@ describe('buildDynamicCss', () => {
     expect(plain).not.toContain('border-right-color');
     expect(plain).not.toContain('border-left-color');
     expect(plain).not.toContain('border-bottom-color');
+    expect(plain).not.toContain(':has(');
+    expect(plain).not.toContain('lm-mod-current::after');
+    expect(plain).not.toContain('lm-TabBar-addButton');
     expect(plain.match(/--jp-colourful-tab-/g)).toHaveLength(24);
   });
 
@@ -158,6 +239,16 @@ describe('buildDynamicCss', () => {
 describe('divider contrast magnitudes', () => {
   const magnitudes = Object.keys(CONTRAST_TARGETS) as DividerContrast[];
 
+  /**
+   * The tab bar backgrounds of the themes this extension runs on: Titanium,
+   * Steel and JupyterLab in each theme. The grey must clear the target
+   * against all of them, not only against the tab's own shades.
+   */
+  const TAB_BAR_BACKGROUNDS: { [K in 'light' | 'dark']: string[] } = {
+    light: ['#eeeeee', '#aeb4bc', '#b0b0b0'],
+    dark: ['#424242', '#404b54', '#3c3f41']
+  };
+
   it('pins the target values - the deliberately subtle post-1.1.14 ladder', () => {
     // the magnitude tests below read CONTRAST_TARGETS themselves, so without
     // this pin a retuned value would pass the whole suite while shifting
@@ -172,9 +263,10 @@ describe('divider contrast magnitudes', () => {
     );
   });
 
-  it('meets each magnitude target against the inactive shade in both themes', () => {
-    // the inactive shade is the only one a divider can touch: pairs
-    // involving the active tab keep the theme's default seam (DEF-7)
+  it('meets each magnitude target against both shades in both themes', () => {
+    // the one grey feeds the seam (which touches the two neighbours' shades)
+    // and every line (inactive and active), so it must clear the target
+    // against both shades of the colour
     for (const magnitude of magnitudes) {
       const css = buildDynamicCss(DEFAULT_PALETTE, true, magnitude);
       const target = CONTRAST_TARGETS[magnitude];
@@ -182,9 +274,9 @@ describe('divider contrast magnitudes', () => {
         for (const dark of [false, true]) {
           const grey = dividerGreyFor(css, id, dark);
           const entry = DEFAULT_PALETTE[dark ? 'dark' : 'light'][id];
-          expect(contrastRatio(grey, entry.inactive)).toBeGreaterThanOrEqual(
-            target
-          );
+          for (const shade of [entry.inactive, entry.active]) {
+            expect(contrastRatio(grey, shade)).toBeGreaterThanOrEqual(target);
+          }
         }
       }
     }
@@ -205,6 +297,32 @@ describe('divider contrast magnitudes', () => {
             const toward = dark
               ? relativeLuminance(grey) > relativeLuminance(shade)
               : relativeLuminance(grey) < relativeLuminance(shade);
+            expect(toward).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('meets each target for an uncoloured tab line against the tab bar background', () => {
+    // the line under an uncoloured tab is drawn on the tab bar background, not
+    // on a palette shade, so the one grey must clear the target against that
+    // background in every theme too (ACC-DIVIDE-56)
+    for (const magnitude of magnitudes) {
+      const css = buildDynamicCss(DEFAULT_PALETTE, true, magnitude);
+      const target = CONTRAST_TARGETS[magnitude];
+      for (const id of COLOUR_IDS) {
+        for (const dark of [false, true]) {
+          const grey = uncolouredLineGreyFor(css, id, dark);
+          for (const background of TAB_BAR_BACKGROUNDS[
+            dark ? 'dark' : 'light'
+          ]) {
+            expect(contrastRatio(grey, background)).toBeGreaterThanOrEqual(
+              target
+            );
+            const toward = dark
+              ? relativeLuminance(grey) > relativeLuminance(background)
+              : relativeLuminance(grey) < relativeLuminance(background);
             expect(toward).toBe(true);
           }
         }

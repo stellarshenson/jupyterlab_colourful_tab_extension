@@ -28,14 +28,14 @@
   },
   "properties": {
     "dynamicDivider": {
-      "title": "Contrast lines on inactive coloured tabs",
-      "description": "Draw a computed contrastive grey (darker in the light theme, brighter in the dark theme) as the 1px line under every inactive coloured tab and as the seam between two adjacent inactive tabs of the same colour. The current tab and a keyboard-focused tab keep the theme line. Side-panel tab bars are not affected.",
+      "title": "Contrast lines on coloured tabs",
+      "description": "Draw a computed contrastive grey (darker in the light theme, brighter in the dark theme) as the 1px line under every tab except the current tab, and as the seam between two adjacent tabs of the same colour, including a pair that contains the current tab. The current tab has no line and opens into the panel. In a bar whose current tab is coloured, an uncoloured tab and the add button take that colour's grey. A keyboard-focused tab keeps the theme line. Side-panel tab bars are not affected.",
       "type": "boolean",
       "default": true
     },
     "dividerContrast": {
       "title": "Divider contrast",
-      "description": "Strength of the grey under inactive coloured tabs and between adjacent inactive same-coloured tabs, measured against the tab's inactive shade, and for the line under the tab also against its active shade: low targets 2:1 (a subtle hairline), medium 3:1 (the WCAG non-text minimum), high 4:1 (strongest separation).",
+      "description": "Strength of the grey under the tabs and between adjacent same-coloured tabs, measured against both the inactive and the active shade of the tab's colour and against the theme tab bar background: low targets 2:1 (a subtle hairline), medium 3:1 (the WCAG non-text minimum), high 4:1 (strongest separation).",
       "type": "string",
       "oneOf": [
         { "const": "low", "title": "Low (2:1)" },

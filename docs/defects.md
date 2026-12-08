@@ -162,6 +162,7 @@ The two colour writers, the right-click menu map and the public `setColour` API,
 Grey seam between two adjacent tabs of the same colour
 
 - [x] `DEF-DIVIDE-7` **divider grey appears against the active tab, where it is redundant** - MINOR; the same-colour divider (1.1.14) recolours the seam whenever ANY two adjacent tabs share a colour class, including pairs where one is the current tab - but the active tab is already distinguished on its own by its distinct `-active` shade, so the grey seam next to it is visual noise solving a problem that does not exist there; the divider's only job is separating two INACTIVE same-coloured tabs, which otherwise fuse into one block; the design even paid extra for the active case - rules on both seam sides because "the current tab's border-left wins", and greys computed against both the inactive AND active shades; fix: exclude the current tab from both divider selectors (`:not(.lm-mod-current)` on both neighbours) so any pair involving the active tab keeps the theme's default seam, and compute the grey against the inactive shade only - the both-shades constraint existed solely for the now-excluded active neighbour; `src/dynamicStyle.ts`
+  - overridden-by: ACC-DIVIDE-55-SEAM-MATCH
   - evidence: Galata divider-settings.spec.ts 'grey seam only between two inactive same-coloured tabs' (light, dark) passes: inactive rose pair seam one grey >= 3:1, either tab current gives the theme seam; fails without `:not(.lm-mod-current)`; jest 'never recolours a seam that touches the active tab (DEF-7)' passes; jest 111/111, Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)
   - test-tags: UNIT, E2E
   - root-cause: 2026-10-17T13:01:35Z @kj `dividerRules` (1.1.14) matched any two adjacent tabs sharing a colour class, the current tab included, and computed the grey against both the inactive and the active shade
@@ -173,6 +174,32 @@ Grey seam between two adjacent tabs of the same colour
   - log: 2026-10-17T13:01:35Z @kj edited test-tags added "UNIT, E2E"
   - log: 2026-10-17T13:02:01Z @kj closed: fixed in 1.1.15: `:not(.lm-mod-current)` on both neighbours in `dividerRules`; grey computed against the inactive shade only
   - log: 2026-10-17T13:02:53Z @kj edited evidence "Galata divider-settings.spec.ts 'grey seam only between two inactive same-coloured tabs' (light, dark) passes: inactive rose pair seam one grey >= 3:1, either tab current gives the theme seam; fails without `:not(.lm-mod-current)`; jest 'never recolours a seam that touches the active tab (DEF-7)' passes; Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)" -> "Galata divider-settings.spec.ts 'grey seam only between two inactive same-coloured tabs' (light, dark) passes: inactive rose pair seam one grey >= 3:1, either tab current gives the theme seam; fails without `:not(.lm-mod-current)`; jest 'never recolours a seam that touches the active tab (DEF-7)' passes; jest 111/111, Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)"
+- [x] `DEF-DIVIDE-30-SEPARATOR` **separators do not match or span the tab bar** - MEDIUM; the vertical seam and the horizontal line under the tabs take different greys, and the horizontal line stops at the README.md tab with no continuation; expected: one grey for both lines and the horizontal line across the whole main tab bar; cause under investigation; `src/dynamicStyle.ts`
+  - evidence: Galata 48/48 passed; separator test passed in light and dark; Jest 140/140; installed build 1.1.39
+  - root-cause: 2026-12-08T14:46:15Z @kj dividerRules excludes the current tab so its same-colour seam keeps the theme colour; the seam grey uses the inactive shade alone while the line grey adds the active shade, so light greys differ; the theme line is --jp-border-color1, which in Steel Dark is #404b54, the uncoloured README.md tab background, so its line is invisible
+  - root-cause: 2026-12-08T13:38:42Z @kj dividerRules excludes the current tab, so its same-colour seam keeps the theme colour; the seam grey ignores the active shade while the line grey includes it, so light greys differ; the theme draws the line on inactive tabs and the add button, so the current tab and README.md have none
+  - attachment: defects/DEF-DIVIDE-30-SEPARATOR.png sha256:7cf1179d4ad9060b edited:2026-12-08T13:30:56Z
+  - attachment: defects/DEF-DIVIDE-30-SEPARATOR-ADD-BUTTON.png sha256:4fb379d3241699e7 edited:2026-12-08T15:24:43Z
+  - repro: colour four main-area tabs blue, make one current, open README.md beside them, compare the seams and the line under README.md (screenshot paste-20261208-141135.png)
+  - test-tags: UNIT, E2E
+  - log: 2026-12-08T13:30:53Z @kj added
+  - log: 2026-12-08T13:30:56Z @kj attached defects/DEF-DIVIDE-30-SEPARATOR.png sha256:7cf1179d4ad9060b
+  - log: 2026-12-08T13:30:57Z @kj reported by the Star Colonel with screenshot paste-20261208-141135.png: vertical separator colour must equal horizontal separator, and the horizontal must extend across the README tab
+  - log: 2026-12-08T14:46:15Z @kj root-cause overridden; reason: corrected diagnosis for the one-grey contract and the README continuation
+  - log: 2026-12-08T15:24:43Z @kj reported 16:23: the line under the add button (+) is the theme colour #404b54, invisible, so the horizontal line stops at the bar end (screenshot paste-20261208-162317.png)
+  - log: 2026-12-08T15:24:43Z @kj attached defects/DEF-DIVIDE-30-SEPARATOR-ADD-BUTTON.png sha256:4fb379d3241699e7
+  - log: 2026-12-08T15:33:47Z @kj closed: fixed: no line under the active tab, one grey for the seam and the line, the line across the other tabs
+- [x] `DEF-DIVIDE-31-ACTIVE-GAP` **horizontal line under the active tab** - MAJOR; line painted under the active tab, which then looks like a separate tile; the active tab must have no bottom line and open into the panel, delimited by its two vertical seams (_**| tab |**_); cause: the campaign's current-tab ::after rule; fix: exclude it, keep the edge seams; `src/dynamicStyle.ts`
+  - evidence: Galata 48/48 passed; separator test passed in light and dark; Jest 140/140; installed build 1.1.39
+  - root-cause: 2026-12-08T15:33:45Z @kj the campaign's current-tab ::after rule painted the line under the active tab; removed
+  - related: ACC-DIVIDE-56-LINE-SPAN
+  - related: DEF-DIVIDE-30-SEPARATOR
+  - attachment: defects/DEF-DIVIDE-31-ACTIVE-GAP.png sha256:cda4746f4f4dca36 edited:2026-12-08T14:39:29Z
+  - repro: open several coloured main-area tabs with one current; the current tab has a 1px line under it (screenshot paste-20261208-153740.png); expected no line under it and grey seams at both edges
+  - test-tags: UNIT, E2E
+  - log: 2026-12-08T14:39:29Z @kj added
+  - log: 2026-12-08T14:39:30Z @kj attached defects/DEF-DIVIDE-31-ACTIVE-GAP.png sha256:cda4746f4f4dca36
+  - log: 2026-12-08T15:33:48Z @kj closed: fixed: no line under the active tab, one grey for the seam and the line, the line across the other tabs
 
 ## Tab identity `IDENT`
 

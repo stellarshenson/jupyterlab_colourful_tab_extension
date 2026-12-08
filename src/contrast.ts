@@ -36,7 +36,8 @@ export function contrastRatio(hexA: string, hexB: string): number {
  * The greyscale stroke for the 1px seam between two adjacent tabs of the same
  * colour - without it the tabs fuse into one block. The grey must reach the
  * target ratio against EVERY given background; the caller passes whichever
- * shades the seam can actually touch.
+ * backgrounds the divider can actually touch - the tab shades and the tab bar
+ * background under an uncoloured tab.
  *
  * Scans grey levels toward the extreme and returns the FIRST level that sits
  * on the required side of every background (lower luminance for 'darker',
@@ -45,7 +46,7 @@ export function contrastRatio(hexA: string, hexB: string): number {
  * dimmest passing bright grey - the subtlest line that still separates the
  * tabs. Falls back to `#000000` / `#ffffff` when no such level exists.
  *
- * @param backgrounds - `#rrggbb` shades the seam must contrast with
+ * @param backgrounds - `#rrggbb` backgrounds the divider must contrast with
  * @param direction - 'darker' for light themes, 'brighter' for dark themes
  * @param target - required contrast ratio (WCAG non-text minimum is 3:1);
  *   always passed explicitly - the magnitude-to-ratio mapping lives in one

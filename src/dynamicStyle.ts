@@ -22,6 +22,28 @@ export interface IPalette {
   dark: ThemePalette;
 }
 
+/** The tab bar background colour per theme. */
+export interface IThemeBackgrounds {
+  light: string;
+  dark: string;
+}
+
+/**
+ * The tab bar background per theme: the colour an uncoloured tab is painted
+ * (--jp-layout-color2). The line under an uncoloured tab is drawn on that
+ * colour, so the one divider grey must also clear the contrast target there.
+ *
+ * The values are the hardest cases of the themes the extension runs on:
+ * #b0b0b0 is the darkest light tab bar (Titanium light); Steel light #aeb4bc
+ * and JupyterLab Light #eeeeee are lighter. #404b54 is the lightest dark one
+ * (Steel dark); JupyterLab Dark #424242 and Titanium dark #3c3f41 are darker.
+ * A grey that meets the target against these bounds meets it in each theme.
+ */
+export const THEME_BACKGROUNDS: IThemeBackgrounds = {
+  light: '#b0b0b0',
+  dark: '#404b54'
+};
+
 /**
  * Colour ids in menu order; the CSS class per colour is jp-colourful-tab-<id>.
  * Derived from COLOURS (the source of the classes actually applied to tabs)
@@ -147,16 +169,16 @@ function variableBlock(selector: string, palette: ThemePalette): string {
 /**
  * The two divider rules for one colour's same-colour adjacency.
  *
- * Only pairs of INACTIVE tabs get the grey: the active tab is already
- * distinguished by its distinct -active shade, so a seam against it is
- * redundant (DEF-7) - :not(.lm-mod-current) on both neighbours leaves any
- * pair involving the current tab on the theme's default seam. Between two
- * inactive tabs the seam is the previous tab's border-right, but both sides
- * get the grey so the outcome does not hinge on which border wins the paint.
- * Only the colour is overridden; the theme keeps the border width and style.
+ * Every same-colour pair gets the grey, including a pair that contains the
+ * current tab: the current tab's distinct -active shade does not make the
+ * vertical seam redundant, because the seam is the only separator between the
+ * two tabs. Between two tabs the seam is the previous tab's border-right, but
+ * both sides get the grey so the outcome does not hinge on which border wins
+ * the paint. Only the colour is overridden; the theme keeps the border width
+ * and style.
  */
 function dividerRules(id: string, grey: string, prefix: string): string {
-  const tab = `.lm-TabBar-tab.jp-colourful-tab-${id}:not(.lm-mod-current)`;
+  const tab = `.lm-TabBar-tab.jp-colourful-tab-${id}`;
   return [
     `${prefix}${tab}:has(+ ${tab}) { border-right-color: ${grey} !important; }`,
     `${prefix}${tab} + ${tab} { border-left-color: ${grey} !important; }`
@@ -170,29 +192,53 @@ function dividerRules(id: string, grey: string, prefix: string): string {
  * tab. It separates the tab's inactive shade from the strip below, which the
  * current panel's toolbar paints in the active shade, so the grey is computed
  * against both. :not(:focus-visible) keeps the theme's keyboard-focus colour.
+ * :not(.lm-mod-current) is the active-tab cue: the current tab has no line, so
+ * it opens into the panel and the line ends at its two vertical edge seams.
  */
 function underlineRule(id: string, grey: string, prefix: string): string {
   return `${prefix}.lm-TabBar-tab.jp-colourful-tab-${id}:not(.lm-mod-current):not(:focus-visible)::after { border-bottom-color: ${grey} !important; }`;
 }
 
 /**
+ * The rule that extends the current colour's line under the uncoloured tabs
+ * and the add button of the same tab bar.
+ *
+ * The theme gives those elements its own line, which is invisible against an
+ * uncoloured tab painted in the same colour (1.00:1 for README.md in the dark
+ * theme), so the bar's current colour grey replaces it. The :has() ancestor
+ * scopes the grey to the bar that holds that current colour, so each bar of a
+ * split layout uses its own current panel colour; :not(:focus-visible) keeps
+ * the theme's keyboard-focus colour on an uncoloured tab.
+ */
+function uncolouredLineRule(id: string, grey: string, prefix: string): string {
+  const bar = `.lm-DockPanel-tabBar:has(.lm-TabBar-tab.jp-colourful-tab-${id}.lm-mod-current)`;
+  return `${prefix}${bar} .lm-TabBar-tab:not([class*="jp-colourful-tab-"]):not(:focus-visible)::after, ${prefix}${bar} .lm-TabBar-addButton::after { border-bottom-color: ${grey} !important; }`;
+}
+
+/**
  * The CSS for the injected style element: variable redefinitions for both
  * themes and, when enabled, the same-colour divider rules.
  *
- * The divider grey is computed from the palette at runtime (never hardcoded)
- * so user palette edits keep their contrast: darker than the tab colour in the
- * light theme, brighter in the dark theme, targeting the configured ratio
- * (CONTRAST_TARGETS[contrast]) against the inactive shade only - the divider
- * separates pairs of inactive tabs, never the active tab (DEF-7).
+ * One grey per colour and theme is computed from the palette at runtime (never
+ * hardcoded) so user palette edits keep their contrast: darker than the tab
+ * colour in the light theme, brighter in the dark theme, targeting the
+ * configured ratio (CONTRAST_TARGETS[contrast]) against BOTH the inactive and
+ * the active shade AND the tab bar background an uncoloured tab is painted.
+ * The seam touches either shade, the line under the tabs touches the active
+ * shade below, and the line under an uncoloured tab touches the theme
+ * background, so one value keeps the seam and the line identical
+ * (ACC-DIVIDE-55) and visible under an uncoloured tab (ACC-DIVIDE-56).
  *
  * @param palette - the merged palette to emit
  * @param dynamicDivider - whether to emit the divider rules
  * @param contrast - divider contrast magnitude; default 'low' (2.0:1)
+ * @param backgrounds - tab bar background per theme; default THEME_BACKGROUNDS
  */
 export function buildDynamicCss(
   palette: IPalette,
   dynamicDivider: boolean,
-  contrast: DividerContrast = 'low'
+  contrast: DividerContrast = 'low',
+  backgrounds: IThemeBackgrounds = THEME_BACKGROUNDS
 ): string {
   const darkSelector = "[data-jp-theme-light='false']";
   const target = CONTRAST_TARGETS[contrast];
@@ -204,23 +250,23 @@ export function buildDynamicCss(
     for (const id of COLOUR_IDS) {
       const light = palette.light[id];
       const dark = palette.dark[id];
+      const lightGrey = dividerGrey(
+        [light.inactive, light.active, backgrounds.light],
+        'darker',
+        target
+      );
+      const darkGrey = dividerGrey(
+        [dark.inactive, dark.active, backgrounds.dark],
+        'brighter',
+        target
+      );
       blocks.push(
-        dividerRules(id, dividerGrey([light.inactive], 'darker', target), ''),
-        dividerRules(
-          id,
-          dividerGrey([dark.inactive], 'brighter', target),
-          `${darkSelector} `
-        ),
-        underlineRule(
-          id,
-          dividerGrey([light.inactive, light.active], 'darker', target),
-          ''
-        ),
-        underlineRule(
-          id,
-          dividerGrey([dark.inactive, dark.active], 'brighter', target),
-          `${darkSelector} `
-        )
+        dividerRules(id, lightGrey, ''),
+        dividerRules(id, darkGrey, `${darkSelector} `),
+        underlineRule(id, lightGrey, ''),
+        underlineRule(id, darkGrey, `${darkSelector} `),
+        uncolouredLineRule(id, lightGrey, ''),
+        uncolouredLineRule(id, darkGrey, `${darkSelector} `)
       );
     }
   }
