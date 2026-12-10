@@ -46,9 +46,25 @@ async function createTerminal(page: any): Promise<string> {
   return ((await response.json()) as any).name as string;
 }
 
+/**
+ * Delete a terminal and wait until the server no longer lists it.
+ *
+ * The DELETE answers when the pty process dies, which is before terminado
+ * reads EOF and frees the name in its `on_eof`. A create issued in that gap
+ * gets the next free name instead of the recycled one, so the name is polled
+ * out of the server's registry rather than assumed gone.
+ */
 async function deleteTerminal(page: any, name: string): Promise<void> {
   const response = await page.request.delete(`${TERMINALS}/${name}`);
   expect(response.ok()).toBe(true);
+  await expect
+    .poll(async () => {
+      const terminals = (await (
+        await page.request.get(TERMINALS)
+      ).json()) as Array<{ name: string }>;
+      return terminals.map(terminal => terminal.name);
+    })
+    .not.toContain(name);
 }
 
 test('a running terminal reports a fingerprint', async ({ page }) => {

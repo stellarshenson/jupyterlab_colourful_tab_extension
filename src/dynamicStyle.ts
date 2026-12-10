@@ -167,21 +167,53 @@ function variableBlock(selector: string, palette: ThemePalette): string {
 }
 
 /**
- * The two divider rules for one colour's same-colour adjacency.
+ * The four seam rules for one colour: its own grey on every border that faces
+ * a neighbouring tab.
  *
- * Every same-colour pair gets the grey, including a pair that contains the
- * current tab: the current tab's distinct -active shade does not make the
- * vertical seam redundant, because the seam is the only separator between the
- * two tabs. Between two tabs the seam is the previous tab's border-right, but
- * both sides get the grey so the outcome does not hinge on which border wins
- * the paint. Only the colour is overridden; the theme keeps the border width
- * and style.
+ * Each tab carries a 1px border on both sides and consecutive tabs overlap by
+ * 1px, so the earlier tab's border-right and the later tab's border-left paint
+ * the same column. Both sides get the grey so the visible column does not
+ * depend on which border paints last. The first two rules cover the coloured
+ * tab on either side of any neighbour; the last two cover an uncoloured
+ * neighbour on either side of the coloured tab. A pair of two different
+ * colours takes its own pair grey from mixedSeamRules, which wins by
+ * specificity; a same-colour pair keeps this colour's grey. The current tab is
+ * not excluded: a pair containing it keeps its seam. Only the colour is
+ * overridden; the theme keeps the border width and style.
  */
 function dividerRules(id: string, grey: string, prefix: string): string {
   const tab = `.lm-TabBar-tab.jp-colourful-tab-${id}`;
+  const plain = '.lm-TabBar-tab:not([class*="jp-colourful-tab-"])';
   return [
-    `${prefix}${tab}:has(+ ${tab}) { border-right-color: ${grey} !important; }`,
-    `${prefix}${tab} + ${tab} { border-left-color: ${grey} !important; }`
+    `${prefix}${tab}:has(+ .lm-TabBar-tab) { border-right-color: ${grey} !important; }`,
+    `${prefix}.lm-TabBar-tab + ${tab} { border-left-color: ${grey} !important; }`,
+    `${prefix}${plain}:has(+ ${tab}) { border-right-color: ${grey} !important; }`,
+    `${prefix}${tab} + ${plain} { border-left-color: ${grey} !important; }`
+  ].join('\n');
+}
+
+/**
+ * The two grouped seam rules for one unordered pair of different colours.
+ *
+ * One colour's own grey need not meet the target against the other tab's
+ * shade, so the pair grey is computed against all four shades of the pair and
+ * the theme background. Each rule groups both orders of the pair: the
+ * border-right of either tab before the other, and the border-left of either
+ * tab after the other. The four class selectors outrank the three of
+ * dividerRules, so the pair grey wins over either colour's own grey, and each
+ * pair is emitted once for both orders.
+ */
+function mixedSeamRules(
+  a: string,
+  b: string,
+  grey: string,
+  prefix: string
+): string {
+  const tabA = `.lm-TabBar-tab.jp-colourful-tab-${a}`;
+  const tabB = `.lm-TabBar-tab.jp-colourful-tab-${b}`;
+  return [
+    `${prefix}${tabA}:has(+ ${tabB}), ${prefix}${tabB}:has(+ ${tabA}) { border-right-color: ${grey} !important; }`,
+    `${prefix}${tabA} + ${tabB}, ${prefix}${tabB} + ${tabA} { border-left-color: ${grey} !important; }`
   ].join('\n');
 }
 
@@ -200,34 +232,53 @@ function underlineRule(id: string, grey: string, prefix: string): string {
 }
 
 /**
- * The rule that extends the current colour's line under the uncoloured tabs
- * and the add button of the same tab bar.
+ * The rule that extends a colour's line under the uncoloured tabs and the add
+ * button, scoped to the colour of the current tab.
  *
  * The theme gives those elements its own line, which is invisible against an
  * uncoloured tab painted in the same colour (1.00:1 for README.md in the dark
- * theme), so the bar's current colour grey replaces it. The :has() ancestor
- * scopes the grey to the bar that holds that current colour, so each bar of a
- * split layout uses its own current panel colour; :not(:focus-visible) keeps
- * the theme's keyboard-focus colour on an uncoloured tab.
+ * theme), so a colour's grey replaces it. The line sits above the strip below,
+ * which the current panel's toolbar paints in the current colour's active
+ * shade, so only the current colour's grey was computed against the surface it
+ * touches. Arm (a) matches a bar whose current tab is this colour; arm (b)
+ * matches a bar whose current tab is uncoloured (DEF-DIVIDE-32) and that holds
+ * this colour, where the toolbar keeps the theme background and every grey is
+ * safe because that background is one of its dividerGrey inputs. A bar with no
+ * coloured tab keeps the theme line; a single-colour bar takes that colour's
+ * grey; among several held colours the last rule in COLOUR_IDS order supplies
+ * the grey, and with the shipped palette at the default low contrast all six
+ * greys coincide, while dark medium and high split lemon by one level.
+ * :not(.lm-mod-current) keeps the current uncoloured tab open into the panel,
+ * and :not(:focus-visible) keeps the theme's keyboard-focus colour.
  */
 function uncolouredLineRule(id: string, grey: string, prefix: string): string {
-  const bar = `.lm-DockPanel-tabBar:has(.lm-TabBar-tab.jp-colourful-tab-${id}.lm-mod-current)`;
-  return `${prefix}${bar} .lm-TabBar-tab:not([class*="jp-colourful-tab-"]):not(:focus-visible)::after, ${prefix}${bar} .lm-TabBar-addButton::after { border-bottom-color: ${grey} !important; }`;
+  const target =
+    '.lm-TabBar-tab:not([class*="jp-colourful-tab-"]):not(.lm-mod-current):not(:focus-visible)::after';
+  const colourCurrent = `${prefix}.lm-DockPanel-tabBar:has(.lm-TabBar-tab.jp-colourful-tab-${id}.lm-mod-current)`;
+  const plainCurrent = `${prefix}.lm-DockPanel-tabBar:has(.lm-TabBar-tab.lm-mod-current:not([class*="jp-colourful-tab-"])):has(.lm-TabBar-tab.jp-colourful-tab-${id})`;
+  return `${colourCurrent} ${target}, ${colourCurrent} .lm-TabBar-addButton::after, ${plainCurrent} ${target}, ${plainCurrent} .lm-TabBar-addButton::after { border-bottom-color: ${grey} !important; }`;
 }
 
 /**
  * The CSS for the injected style element: variable redefinitions for both
- * themes and, when enabled, the same-colour divider rules.
+ * themes and, when enabled, the divider rules.
  *
  * One grey per colour and theme is computed from the palette at runtime (never
  * hardcoded) so user palette edits keep their contrast: darker than the tab
  * colour in the light theme, brighter in the dark theme, targeting the
  * configured ratio (CONTRAST_TARGETS[contrast]) against BOTH the inactive and
  * the active shade AND the tab bar background an uncoloured tab is painted.
- * The seam touches either shade, the line under the tabs touches the active
- * shade below, and the line under an uncoloured tab touches the theme
- * background, so one value keeps the seam and the line identical
+ * The seam touches either shade and the line under the tabs touches the
+ * active shade below. The line under an uncoloured tab touches the current
+ * panel's active toolbar shade when the current tab is coloured, and the
+ * theme background when the current tab is uncoloured; the uncoloured line
+ * rule is scoped to those two cases so the grey it applies was computed
+ * against the surface below. One value keeps the seam and the line identical
  * (ACC-DIVIDE-55) and visible under an uncoloured tab (ACC-DIVIDE-56).
+ * A seam between two different colours takes its own pair grey, computed
+ * against all four shades of the pair and the theme background, because one
+ * tab's own grey need not clear the target against the other tab's shade
+ * (ACC-DIVIDE-58, ACC-DIVIDE-59).
  *
  * @param palette - the merged palette to emit
  * @param dynamicDivider - whether to emit the divider rules
@@ -268,6 +319,38 @@ export function buildDynamicCss(
         uncolouredLineRule(id, lightGrey, ''),
         uncolouredLineRule(id, darkGrey, `${darkSelector} `)
       );
+    }
+    for (let i = 0; i < COLOUR_IDS.length; i++) {
+      for (let j = i + 1; j < COLOUR_IDS.length; j++) {
+        const a = COLOUR_IDS[i];
+        const b = COLOUR_IDS[j];
+        const lightGrey = dividerGrey(
+          [
+            palette.light[a].inactive,
+            palette.light[a].active,
+            palette.light[b].inactive,
+            palette.light[b].active,
+            backgrounds.light
+          ],
+          'darker',
+          target
+        );
+        const darkGrey = dividerGrey(
+          [
+            palette.dark[a].inactive,
+            palette.dark[a].active,
+            palette.dark[b].inactive,
+            palette.dark[b].active,
+            backgrounds.dark
+          ],
+          'brighter',
+          target
+        );
+        blocks.push(
+          mixedSeamRules(a, b, lightGrey, ''),
+          mixedSeamRules(a, b, darkGrey, `${darkSelector} `)
+        );
+      }
     }
   }
   return blocks.join('\n') + '\n';

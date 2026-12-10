@@ -2,6 +2,18 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.1.41] - 2026-12-10
+
+### Changed
+
+- Draw the seam beside a coloured tab against any neighbour: the same colour, a different colour, or an uncoloured tab
+- Scope the uncoloured line to the current panel colour when the current tab is coloured, and require the bar to hold the colour when it is uncoloured
+- Describe the seam and the uncoloured line in the settings and the README as they now behave
+
+### Fixed
+
+- Show the 1px line under an inactive uncoloured tab and the add button when the current tab is uncoloured
+
 ## [1.1.40] - 2026-12-08
 
 ### Changed

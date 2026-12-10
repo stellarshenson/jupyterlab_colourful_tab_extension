@@ -498,7 +498,9 @@ The server route that reports each running terminal's pty fingerprint, so the fr
 
 ## Divider and Palette Settings `DIVIDE`
 
-The same-colour divider between adjacent inactive tabs and the settings that drive it - `dynamicDivider`, `dividerContrast` and the user-editable `palette` - emitted as one generated `<style id="jp-colourful-tab-dynamic-style">` from `src/dynamicStyle.ts`
+The 1px seam beside a coloured tab in any adjacency - same colour, two different colours, or an uncoloured neighbour - and the settings that drive it - `dynamicDivider`, `dividerContrast` and the user-editable `palette` - emitted as one generated `<style id="jp-colourful-tab-dynamic-style">` from `src/dynamicStyle.ts`
+
+- log: 2026-12-09T21:16:06Z @kj description "The same-colour divider between adjacent inactive tabs and the settings that drive it - `dynamicDivider`, `dividerContrast` and the user-editable `palette` - emitted as one generated `<style id="jp-colourful-tab-dynamic-style">` from `src/dynamicStyle.ts`" -> "The 1px seam beside a coloured tab in any adjacency - same colour, two different colours, or an uncoloured neighbour - and the settings that drive it - `dynamicDivider`, `dividerContrast` and the user-editable `palette` - emitted as one generated `<style id="jp-colourful-tab-dynamic-style">` from `src/dynamicStyle.ts`"
 
 - [x] `ACC-DIVIDE-46` **Divider between inactive same-coloured tabs** - HIGH; with `dynamicDivider` true (the default), the seam between two adjacent INACTIVE tabs carrying the same `jp-colourful-tab-<id>` class takes one computed neutral grey on both sides (left tab `border-right-color`, right tab `border-left-color`); a pair where either tab is `.lm-mod-current` keeps the theme's own seam (DEF-DIVIDE-7)
   - evidence: Galata divider-settings.spec.ts 'grey seam only between two inactive same-coloured tabs' (light, dark) passes: inactive pair seam one grey on both sides, >= 3:1 against the tab; either tab current gives the theme seam; fails without `:not(.lm-mod-current)`; Galata 41/41 on `remoteEntry.dada9604630ca255.js` (`logs/galata-9301.log`)
@@ -577,6 +579,7 @@ The same-colour divider between adjacent inactive tabs and the settings that dri
 - [x] `ACC-DIVIDE-55-SEAM-MATCH` **Same-colour seam matches the line, including the current tab** - MEDIUM; every 1px vertical seam between two adjacent main-area tabs of the same colour takes that colour's computed grey, including a pair that contains the current tab; the seam grey equals the horizontal line grey per colour and theme; a pair of different colours keeps the theme seam
   - overrides: ACC-DIVIDE-46
   - overrides: DEF-DIVIDE-7
+  - overridden-by: ACC-DIVIDE-58-EVERY-SEAM
   - evidence: Galata 48/48 passed; separator test passed in light and dark; Jest 140/140; installed build 1.1.39
   - test: jest dynamicStyle.spec.ts: the seam grey equals the line grey per colour and theme; Galata divider-settings.spec.ts: two rose tabs with one current show the same grey on both borders
   - test-tags: UNIT, E2E
@@ -594,3 +597,25 @@ The same-colour divider between adjacent inactive tabs and the settings that dri
   - log: 2026-12-08T15:24:43Z @kj amended text "horizontal line under the tab bar runs under every tab except the current tab; it ends at the current tab's two vertical edges, the current tab has no bottom line and opens into the panel; an uncoloured inactive tab takes the current colour's grey; off when dynamicDivider is off" -> "horizontal line under the tab bar runs under every tab except the current tab; it ends at the current tab's two vertical edges, the current tab has no line and opens into the panel; an uncoloured tab and the add button take that colour's grey; off when dynamicDivider is off"
   - log: 2026-12-08T15:24:43Z @kj edited test "four sky tabs with one current between two of them and README.md beside them; assert the line is present under the inactive and README tabs, absent under the current tab, whose ::after content is none and whose body meets the toolbar strip; both edge seams are grey; the top accent remains; both themes" -> "four sky tabs with one current, README.md beside them and the add button; assert the line is present under the inactive, README and add-button elements, absent under the current tab and at its bottom edge, and both edge seams are grey; both themes"
   - log: 2026-12-08T15:33:42Z @kj closed: verified by the full Galata suite and Jest
+- [x] `ACC-DIVIDE-57-UNCOLOURED-LINE` **Grey line under an uncoloured tab when the current tab is uncoloured** - MEDIUM; the 1px horizontal line is shown under an inactive uncoloured tab and the add button whenever the bar holds at least one coloured tab, even when the current tab is uncoloured; it is the same computed grey as the coloured tabs' line, meets the contrast target against the uncoloured tab's theme background, the current tab has no line, and dynamicDivider off restores the theme lines
+  - evidence: Galata 50/50 passed, the uncoloured-line test passed in light and dark, Jest 141/141 passed, installed build 1.1.40
+  - related: DEF-DIVIDE-32-UNCOLOURED
+  - test: Galata divider-settings.spec.ts: one coloured tab with two uncoloured tabs, make an uncoloured tab current, assert the inactive uncoloured tab and the add button carry the coloured tab's grey, the current tab has no line, and dynamicDivider off restores the theme lines; both themes. Jest: the injected uncoloured rule matches a bar holding a colour with no current-tab requirement and excludes the current tab.
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-09T20:52:32Z @kj added; reason: the criterion states the full visual contract from the product bar: scope, grey identity, contrast target, current-tab exclusion and the off switch
+  - log: 2026-12-09T21:09:45Z @kj closed: verified by the full Galata suite and Jest
+  - log: 2026-12-09T22:49:10Z @kj review round 1 fix: the uncoloured line is scoped to the current panel colour, so it takes the current colour's grey against the active toolbar and any present colour's grey only when the current tab is uncoloured; Galata 54/54, Jest 145/145
+  - log: 2026-12-09T23:21:06Z @kj review round 2 fix: arm (b) of the uncoloured line requires the bar to hold the colour, so a bar with no coloured tab keeps the theme line; Galata 54/54, Jest 145/145
+- [x] `ACC-DIVIDE-58-EVERY-SEAM` **Seam beside a coloured tab in any adjacency** - MEDIUM; every 1px vertical seam between a coloured main-area tab and its neighbour takes the computed divider grey on both sides, whether the neighbour has the same colour, a different colour, or none; a pair containing the current tab is included; no such seam keeps the theme seam
+  - evidence: Galata 52/52 pass, including the new seam test in light and dark; Jest 145/145; installed build 1.1.40
+  - overrides: ACC-DIVIDE-55-SEAM-MATCH - mixed-colour and uncoloured-neighbour seams now take the grey too
+  - test: render sky tabs with a mint tab between them, one sky current, and a coloured tab beside an uncoloured README tab; assert each seam column is the computed grey, not the tab bar background; both themes
+  - test-tags: UNIT, E2E
+  - log: 2026-12-09T20:53:15Z @kj added
+  - log: 2026-12-09T22:09:28Z @kj closed: verified by the full Galata suite and Jest
+- [x] `ACC-DIVIDE-59-BOTH-SIDES` **Seam grey visible from both sides** - MEDIUM; the visible seam grey meets the dividerContrast target against the tab background on each side - the inactive or active shade of a coloured tab, the theme background of an uncoloured tab - in both themes
+  - evidence: Galata 52/52 pass, including the new seam test in light and dark; Jest 145/145; installed build 1.1.40
+  - test: for every seam beside a coloured tab, compute the contrast ratio between the seam colour and each adjacent tab background; assert it meets the dividerContrast target in both themes
+  - test-tags: UNIT, E2E
+  - log: 2026-12-09T20:53:15Z @kj added
+  - log: 2026-12-09T22:09:29Z @kj closed: verified by the full Galata suite and Jest

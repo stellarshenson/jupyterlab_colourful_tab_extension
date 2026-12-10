@@ -29,13 +29,13 @@
   "properties": {
     "dynamicDivider": {
       "title": "Contrast lines on coloured tabs",
-      "description": "Draw a computed contrastive grey (darker in the light theme, brighter in the dark theme) as the 1px line under every tab except the current tab, and as the seam between two adjacent tabs of the same colour, including a pair that contains the current tab. The current tab has no line and opens into the panel. In a bar whose current tab is coloured, an uncoloured tab and the add button take that colour's grey. A keyboard-focused tab keeps the theme line. Side-panel tab bars are not affected.",
+      "description": "Draw a computed contrastive grey (darker in the light theme, brighter in the dark theme) as the 1px line under every tab except the current tab, and as the seam beside a coloured tab against any neighbour: the same colour, a different colour, or an uncoloured tab. The current tab has no line and opens into the panel. In a bar that holds a coloured tab, an uncoloured tab and the add button take that colour's grey, whatever tab is current. A keyboard-focused tab keeps the theme line. Side-panel tab bars are not affected.",
       "type": "boolean",
       "default": true
     },
     "dividerContrast": {
       "title": "Divider contrast",
-      "description": "Strength of the grey under the tabs and between adjacent same-coloured tabs, measured against both the inactive and the active shade of the tab's colour and against the theme tab bar background: low targets 2:1 (a subtle hairline), medium 3:1 (the WCAG non-text minimum), high 4:1 (strongest separation).",
+      "description": "Strength of the grey under the tabs and at the seam beside a coloured tab, measured against the inactive and active shade of each adjoining tab's colour and against the theme tab bar background: low targets 2:1 (a subtle hairline), medium 3:1 (the WCAG non-text minimum), high 4:1 (strongest separation).",
       "type": "string",
       "oneOf": [
         { "const": "low", "title": "Low (2:1)" },

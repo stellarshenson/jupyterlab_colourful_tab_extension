@@ -200,6 +200,18 @@ Grey seam between two adjacent tabs of the same colour
   - log: 2026-12-08T14:39:29Z @kj added
   - log: 2026-12-08T14:39:30Z @kj attached defects/DEF-DIVIDE-31-ACTIVE-GAP.png sha256:cda4746f4f4dca36
   - log: 2026-12-08T15:33:48Z @kj closed: fixed: no line under the active tab, one grey for the seam and the line, the line across the other tabs
+- [x] `DEF-DIVIDE-32-UNCOLOURED` **horizontal separator not shown under the uncoloured tab** - MEDIUM; the horizontal separator is not shown under an inactive uncoloured tab when the bar's current tab is uncoloured, so the tab blends into the strip below; cause under investigation; `src/dynamicStyle.ts`
+  - evidence: Galata 50/50 passed, new uncoloured-line tests light and dark, Jest 141/141 passed, installed build 1.1.40
+  - root-cause: 2026-12-09T20:52:36Z @kj uncolouredLineRule gates the bar on :has(.lm-TabBar-tab.jp-colourful-tab-<id>.lm-mod-current), so when the bar's current tab is uncoloured no rule matches and the inactive uncoloured tab and add button keep the theme line #404b54 on their own #404b54 background
+  - attachment: defects/DEF-DIVIDE-32-UNCOLOURED-212711.png sha256:477b7fb7a1986070 edited:2026-12-09T20:35:07Z
+  - attachment: defects/DEF-DIVIDE-32-UNCOLOURED-212733.png sha256:8070436ba48001bb edited:2026-12-09T20:35:07Z
+  - repro: bar with coloured and uncoloured tabs, make an uncoloured tab current; the other uncoloured tab shows no line under it
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-09T20:35:03Z @kj added
+  - log: 2026-12-09T20:35:07Z @kj attached defects/DEF-DIVIDE-32-UNCOLOURED-212711.png sha256:477b7fb7a1986070
+  - log: 2026-12-09T20:35:07Z @kj attached defects/DEF-DIVIDE-32-UNCOLOURED-212733.png sha256:8070436ba48001bb
+  - log: 2026-12-09T20:35:28Z @kj observed: both screenshots show no line under the uncoloured tab and the add button while an uncoloured tab is current; the first also shows the mint gpu-benchmark tab with the theme line #404b54 where the sky tabs show #787878
+  - log: 2026-12-09T21:09:47Z @kj closed: fixed: the line shows under an inactive uncoloured tab and the add button whenever the bar holds a coloured tab; the current tab keeps no line
 
 ## Tab identity `IDENT`
 

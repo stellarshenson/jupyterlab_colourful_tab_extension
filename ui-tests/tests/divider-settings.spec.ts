@@ -1,30 +1,34 @@
 import { expect, IJupyterLabPageFixture, test } from '@jupyterlab/galata';
 
 /**
- * The same-colour divider and the settings behind it. Adjacent tabs of one
- * colour get a computed grey seam - darker than the tab in the light theme,
- * brighter in the dark theme - including a pair that contains the current tab,
- * and the same grey draws the 1px line under every tab of the bar except the
+ * The tab divider and the settings behind it. Every 1px seam between adjacent
+ * tabs where at least one tab carries a colour class gets a computed grey -
+ * darker than the tab in the light theme, brighter in the dark theme - for a
+ * same-colour pair, a pair of two different colours and an uncoloured
+ * neighbour on either side, including a pair that contains the current tab.
+ * The same grey draws the 1px line under every tab of the bar except the
  * current tab, which has no line and opens into the panel. An uncoloured tab
- * and the add button in a bar whose current tab is coloured take that colour's
- * grey, so the line never appears broken. `dynamicDivider`, `dividerContrast`
+ * and the add button in a bar that holds a coloured tab take that colour's
+ * grey whatever tab is current, including an uncoloured current tab, so the
+ * line never appears broken. `dynamicDivider`, `dividerContrast`
  * and `palette` take effect as soon as the setting registry saves them,
  * without a reload.
  *
- * The theme's own lines are measured with `dynamicDivider` off rather than
- * hardcoded, so the comparison holds under any theme. Settings are written
- * through the setting registry, the channel the Settings Editor saves through;
- * Galata keeps them in memory per test.
+ * The theme's own seams and lines are measured with `dynamicDivider` off
+ * rather than hardcoded, so the comparison holds under any theme. Settings are
+ * written through the setting registry, the channel the Settings Editor saves
+ * through; Galata keeps them in memory per test.
  */
 
 const PLUGIN = '@stellarshenson/jupyterlab-colourful-tab-extension:plugin';
 
-/** The two borders that meet at the seam between two tabs, and the tab colour. */
+/** The two borders that meet at the seam between two tabs, and both tab colours. */
 interface ISeam {
   adjacent: boolean;
   left: string;
   right: string;
   tabBg: string;
+  rightBg: string;
 }
 
 async function seam(
@@ -44,7 +48,8 @@ async function seam(
         adjacent: !!left && left.nextElementSibling === right,
         left: left ? getComputedStyle(left).borderRightColor : 'missing',
         right: right ? getComputedStyle(right).borderLeftColor : 'missing',
-        tabBg: left ? getComputedStyle(left).backgroundColor : 'missing'
+        tabBg: left ? getComputedStyle(left).backgroundColor : 'missing',
+        rightBg: right ? getComputedStyle(right).backgroundColor : 'missing'
       };
     },
     [leftId, rightId]
@@ -256,6 +261,12 @@ const ROSE = {
   dark: { inactive: '#4e3138', active: '#3a2328' }
 };
 
+/** A deepened rose: its active shade is a hard surface for the line above. */
+const DEEP_ROSE = {
+  light: { inactive: '#c08080', active: '#a06060' },
+  dark: { inactive: '#8a6a72', active: '#7a5a62' }
+};
+
 for (const theme of ['light', 'dark'] as const) {
   // The grey sits on the far side of the tab colour from the theme background
   const towardTheme = (grey: string, tabBg: string): boolean =>
@@ -299,7 +310,12 @@ for (const theme of ['light', 'dark'] as const) {
       // Either tab current: the same-colour seam keeps the grey on both
       // sides, so the line does not stop at the current tab (ACC-DIVIDE-55)
       await activate(page, second);
-      await expect.poll(() => seam(page, first, second)).toEqual(divided);
+      await expect
+        .poll(() => seam(page, first, second))
+        .toEqual({
+          ...divided,
+          rightBg: hexToRgb(ROSE[theme].active)
+        });
       await activate(page, first);
       await expect
         .poll(() => seam(page, first, second))
@@ -308,14 +324,103 @@ for (const theme of ['light', 'dark'] as const) {
           tabBg: hexToRgb(ROSE[theme].active)
         });
 
-      // A different-colour neighbour keeps the theme seam
+      // A different-colour neighbour takes a grey seam too: every seam beside
+      // a coloured tab is separated, not only a same-colour pair
+      // (ACC-DIVIDE-58-EVERY-SEAM)
       await colourByApi(page, second, 'sky');
       await expect
         .poll(async () => {
           const pair = await seam(page, first, second);
-          return { left: pair.left, right: pair.right };
+          return {
+            adjacent: pair.adjacent,
+            equal: pair.left === pair.right,
+            grey: isGrey(pair.left),
+            changed: pair.left !== plain.left
+          };
         })
-        .toEqual({ left: plain.left, right: plain.right });
+        .toEqual({ adjacent: true, equal: true, grey: true, changed: true });
+    });
+
+    // Criteria "Seam beside a coloured tab in any adjacency" and "Seam grey
+    // visible from both sides" (ACC-DIVIDE-58-EVERY-SEAM, ACC-DIVIDE-59-BOTH-SIDES)
+    test('grey seam beside a coloured tab in any adjacency', async ({
+      page,
+      tmpPath
+    }) => {
+      // Bar order: README | sky1 | sky2 | mint | sky3 | README2, sky1 current.
+      // The bar covers sky-sky, sky-mint and the uncoloured neighbours on both
+      // sides; the screenshot's two mint seams are the cases that showed the
+      // theme border before this fix
+      const readme = await openFile(page, `${tmpPath}/README.md`, '# readme\n');
+      const sky1 = await openNotebook(page, `${tmpPath}/sky1.ipynb`);
+      const sky2 = await openNotebook(page, `${tmpPath}/sky2.ipynb`);
+      const mint = await openNotebook(page, `${tmpPath}/mint.ipynb`);
+      const sky3 = await openNotebook(page, `${tmpPath}/sky3.ipynb`);
+      const readme2 = await openFile(
+        page,
+        `${tmpPath}/README2.md`,
+        '# readme\n'
+      );
+      for (const id of [sky1, sky2, sky3]) {
+        await colourByApi(page, id, 'sky');
+      }
+      await colourByApi(page, mint, 'mint');
+      await activate(page, sky1);
+
+      const ids = [readme, sky1, sky2, mint, sky3, readme2];
+      const pairs: Array<[string, string]> = ids
+        .slice(1)
+        .map((id, index) => [ids[index], id]);
+      const readSeams = (): Promise<ISeam[]> =>
+        Promise.all(
+          pairs.map(([leftId, rightId]) => seam(page, leftId, rightId))
+        );
+
+      // The theme's own seam per pair, with the divider off
+      await setSetting(page, 'dynamicDivider', false);
+      const plain = await readSeams();
+      await setSetting(page, 'dynamicDivider', true);
+
+      // Live: every pair takes the same grey on both borders and none keeps
+      // the theme seam
+      await expect
+        .poll(async () => {
+          const seams = await readSeams();
+          return seams.map((entry, index) => ({
+            adjacent: entry.adjacent,
+            equal: entry.left === entry.right,
+            grey: isGrey(entry.left),
+            changed: entry.left !== plain[index].left
+          }));
+        })
+        .toEqual(
+          pairs.map(() => ({
+            adjacent: true,
+            equal: true,
+            grey: true,
+            changed: true
+          }))
+        );
+
+      // The grey meets the default low 2:1 target against the background on
+      // each adjacent side: the active or inactive shade of a coloured tab, or
+      // the theme background under an uncoloured tab
+      const divided = await readSeams();
+      for (const entry of divided) {
+        for (const background of [entry.tabBg, entry.rightBg]) {
+          expect(contrast(entry.left, background)).toBeGreaterThanOrEqual(2);
+          expect(towardTheme(entry.left, background)).toBe(true);
+        }
+      }
+
+      // The two mint seams reproduce the screenshot: grey, not the Steel dark
+      // theme border #4d5a65 that the screenshot showed before the fix
+      for (const mintSeam of [divided[2], divided[3]]) {
+        expect(isGrey(mintSeam.left)).toBe(true);
+        if (theme === 'dark') {
+          expect(mintSeam.left).not.toEqual(hexToRgb('#4d5a65'));
+        }
+      }
     });
 
     // Criterion "Grey line under inactive tabs" (ACC-DIVIDE-54-UNDERLINE)
@@ -433,6 +538,106 @@ for (const theme of ['light', 'dark'] as const) {
       await expect
         .poll(async () => (await lineOf(page, current)).content)
         .toEqual('none');
+    });
+
+    // Criterion "Grey line under an uncoloured tab when the current tab is
+    // uncoloured" (ACC-DIVIDE-57-UNCOLOURED-LINE)
+    test('grey line under an uncoloured tab while an uncoloured tab is current', async ({
+      page,
+      tmpPath
+    }) => {
+      const coloured = await openNotebook(page, `${tmpPath}/coloured.ipynb`);
+      const readme = await openFile(page, `${tmpPath}/README.md`, '# readme\n');
+      const current = await openNotebook(page, `${tmpPath}/current.ipynb`);
+      await colourByApi(page, coloured, 'rose');
+      // The bar holds one coloured tab and two uncoloured tabs; the current
+      // tab is uncoloured, the state DEF-DIVIDE-32 was reported in
+      await activate(page, current);
+
+      // The coloured tab's line is the bar's reference grey
+      const grey = await underline(page, coloured);
+      expect(isGrey(grey)).toBe(true);
+
+      // The inactive uncoloured tab takes the same grey, visible against its
+      // own theme background
+      const readmeLine = await lineOf(page, readme);
+      expect(readmeLine.content).toEqual('""');
+      expect(readmeLine.colour).toEqual(grey);
+      expect(
+        contrast(readmeLine.colour, readmeLine.tabBg)
+      ).toBeGreaterThanOrEqual(2);
+      expect(towardTheme(readmeLine.colour, readmeLine.tabBg)).toBe(true);
+
+      // The add button carries the same line
+      const addButton = await lineOf(page, null);
+      expect(addButton.content).toEqual('""');
+      expect(addButton.colour).toEqual(grey);
+
+      // The current uncoloured tab has no line, so it opens into the panel
+      expect((await lineOf(page, current)).content).toEqual('none');
+
+      // Off, live: the theme's own lines return under the uncoloured tab, the
+      // add button and the coloured tab
+      await setSetting(page, 'dynamicDivider', false);
+      const themeReadme = await lineOf(page, readme);
+      const themeAddButton = await lineOf(page, null);
+      expect(themeReadme.colour).toEqual(themeAddButton.colour);
+      expect(themeReadme.colour).not.toEqual(grey);
+      await expect
+        .poll(() => underline(page, coloured))
+        .toEqual(themeReadme.colour);
+      await expect
+        .poll(async () => (await lineOf(page, current)).content)
+        .toEqual('none');
+    });
+
+    // Criterion "Grey line under an uncoloured tab scoped to the current
+    // colour" (ACC-DIVIDE-57-UNCOLOURED-LINE)
+    test('uncoloured line follows the current colour, not a later colour', async ({
+      page,
+      tmpPath
+    }) => {
+      // Bar order: README | rose(current) | lavender | README2. The bar holds
+      // two colours whose greys differ, and the current rose tab paints the
+      // toolbar below in its active shade. The uncoloured line must take
+      // rose's grey, computed against that shade; the pre-fix wide trigger let
+      // the later lavender rule win, reaching 1.11:1 (light) or 1.37:1 (dark)
+      // against it, below the default low 2:1 target
+      const readme = await openFile(page, `${tmpPath}/README.md`, '# readme\n');
+      const rose = await openNotebook(page, `${tmpPath}/rose.ipynb`);
+      const lavender = await openNotebook(page, `${tmpPath}/lavender.ipynb`);
+      await openFile(page, `${tmpPath}/README2.md`, '# readme\n');
+      await setSetting(page, 'palette', {
+        [theme]: { rose: DEEP_ROSE[theme] }
+      });
+      await colourByApi(page, rose, 'rose');
+      await colourByApi(page, lavender, 'lavender');
+      await activate(page, rose);
+      const active = hexToRgb(DEEP_ROSE[theme].active);
+      await expect
+        .poll(async () => (await lineOf(page, rose)).tabBg)
+        .toEqual(active);
+
+      // Off then on, live, so the measured line is the injected rule and not
+      // a theme line that happens to clear the target
+      await setSetting(page, 'dynamicDivider', false);
+      const themeLine = await lineOf(page, readme);
+      await setSetting(page, 'dynamicDivider', true);
+      await expect
+        .poll(async () => (await lineOf(page, readme)).colour)
+        .not.toEqual(themeLine.colour);
+
+      // The README and add-button lines take the current colour's grey and
+      // clear the default low target against the rose toolbar below
+      const readmeLine = await lineOf(page, readme);
+      expect(readmeLine.content).toEqual('""');
+      expect(isGrey(readmeLine.colour)).toBe(true);
+      expect(contrast(readmeLine.colour, active)).toBeGreaterThanOrEqual(2);
+      expect(towardTheme(readmeLine.colour, active)).toBe(true);
+      const addButton = await lineOf(page, null);
+      expect(addButton.content).toEqual('""');
+      expect(addButton.colour).toEqual(readmeLine.colour);
+      expect(contrast(addButton.colour, active)).toBeGreaterThanOrEqual(2);
     });
 
     // Criteria "Divider contrast ladder", "Palette editor applies live" and
